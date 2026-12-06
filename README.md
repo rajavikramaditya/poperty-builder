@@ -1,44 +1,64 @@
 # AURELIA Residences: interactive 3D tower
 
-A luxury real-estate landing page in which the building is the interface:
+A luxury real-estate sales site in which the building itself is the interface. You can pick a floor and a home, check its live status and price, and step inside it to see the real view from that side of the tower.
 
-1. **Tower view**: a sunset tower on the Gulf with a marina, palms and a hazy skyline. Move the mouse along the tower, scroll, or use the arrow keys to light up a floor. The glass panel shows the level, unit type and size.
-2. **Fly-in**: select a floor (click it or press *Enter level N*) and the camera flies up to that floor and through the glass.
-3. **Apartment tour**: walk between *Living*, *Dining*, *Terrace view* and *Master bath*, and drag to look around. *Back to tower* (or `Esc`) pulls the camera back out.
-4. **Register interest**: a lead form for the selected level.
+## What it does
 
-Everything is procedural in three.js (geometry, sky, sea and textures), so there are no 3D models or photos to load.
+**Tower and site**
+- Physically based rendering: a three.js sky, reflective sea, soft shadows, tone mapping, bloom, film grain, and ambient occlusion indoors
+- An island site with a pool, palms, marina yachts, promenade lights and a city skyline
+- **Day / Sunset / Night** lighting. At night, windows, street lamps, the city and the stars light up.
+
+**Choosing a home**
+- 24 floors with 4 homes per floor; floors 22–23 hold sky villas and floor 24 is the penthouse
+- Each home has a type, bedrooms, area, terrace, view, price and status (available, reserved or sold)
+- Price logic: base price per m² × view premium × floor premium, plus a service-charge estimate
+- A floor plan of the selected level, with each home coloured by status; the camera turns to the side that home faces
+- **Find a home** filters by bedrooms, view, budget and availability. Matching floors glow gold on the tower.
+- **Shortlist** (saved in the browser), share links (`#unit=18B` opens that home directly) and a currency switch (AED / USD / INR)
+- **Payment plan**: construction-linked milestones, DLD fee and a mortgage EMI calculator
+
+**3D tour**
+- The camera flies around the tower to the home, then through its glass into the furnished apartment
+- The apartment sits inside the real tower, so the view from every window is the real view from that floor and side
+- Rooms: living, kitchen and dining, master suite with tub, master bath, bedroom 2 or study (depending on the unit) and terrace
+- Click a room or the minimap, or click the floor to walk there; drag to look around
+- Hotspots show finish and fixture details
+- Real-scale procedural materials: walnut, oak, travertine, Calacatta marble, onyx, linen, leather and brass
+
+**Enquiry**: the form for one home or the whole shortlist saves to `localStorage` (`aurelia-leads`). Connect it to your CRM in the `leadForm` handler in `js/main.js`.
+
+Keyboard shortcuts:
+- `↑` / `↓` change the floor and `←` / `→` change the home
+- `Enter` starts the tour, `1`–`6` jump to rooms, and `Esc` goes back
 
 ## Run locally
-
-The page uses ES modules, so serve it over HTTP instead of opening the file directly:
 
 ```bash
 python3 -m http.server 8000
 ```
 
-Then open http://localhost:8000.
-
-It can be hosted as a static site on Vercel, Netlify or GitHub Pages without a build step.
+Open http://localhost:8000 (add `?q=low` for the low-quality mode). It is a static site with no build step and deploys as-is to Vercel, Netlify or GitHub Pages.
 
 ## Files
 
 | Path | What it is |
 | --- | --- |
-| `index.html` | Page markup and UI overlays |
-| `css/style.css` | Glass UI, intro, modal and mobile layout |
-| `js/main.js` | Scene, tower, interior, camera transitions and interaction |
-| `vendor/` | three.js r170 (MIT) and `RoomEnvironment` |
+| `index.html` | Page markup, panels and modals |
+| `css/style.css` | Glass UI and the mobile layout |
+| `js/main.js` | Renderer, post-processing, camera flights, input, frame loop |
+| `js/world.js` | Sky, sea, tower, site, city, lighting presets |
+| `js/interior.js` | The furnished apartment, its lights, rooms and hotspots |
+| `js/textures.js` | Procedural, tileable material textures |
+| `js/data.js` | Units, prices, views, filters, payment plan, shortlist |
+| `js/ui.js` | Floor plan, unit card, filters, modals, tour HUD |
+| `vendor/` | three.js r170 and addons (MIT) |
 
 ## Customising
 
-At the top of `js/main.js`:
+Change the inventory and pricing in `js/data.js`:
+- `FLOORS` sets the number of floors
+- `PRICE_PER_M2`, `FLOOR_PREMIUM` and `VIEWS` set the pricing
+- the unit-type table sets the homes per floor
 
-- `FLOORS`, `FLOOR_H`: number of floors and the height of each floor
-- `UNITS(level)`: unit type and description shown for each level
-- `TOWER_A`, `TOWER_B`: footprint of the tower
-- `ROOMS`: camera stops for the apartment tour
-
-To change the brand name, edit `AURELIA` in `index.html`.
-
-The *Register interest* form saves to the browser's `localStorage` only. Connect it to your CRM, email service or backend in the `leadForm` submit handler in `js/main.js`.
+Change the room camera stops in `ROOMS` in `js/interior.js`. Statuses are generated from a fixed seed; replace them with your live inventory feed.

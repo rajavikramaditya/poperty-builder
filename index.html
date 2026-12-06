@@ -3,80 +3,138 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>AURELIA Residences · Choose your floor</title>
-  <meta name="description" content="AURELIA Residences: an interactive 3D tower on the Gulf. Choose your floor and step inside." />
+  <title>AURELIA Residences · Choose your home</title>
+  <meta name="description" content="AURELIA Residences: explore the tower in 3D, check live availability and prices, and walk through each home with its real view." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/style.css" />
   <script type="importmap">
-    { "imports": { "three": "./vendor/three.module.min.js" } }
+    { "imports": { "three": "./vendor/three.module.min.js", "three/addons/": "./vendor/jsm/" } }
   </script>
 </head>
-<body>
+<body class="mode-intro">
   <canvas id="scene" aria-label="Interactive 3D view of the AURELIA tower"></canvas>
 
-  <!-- Loading / brand intro -->
+  <!-- Intro -->
   <div id="intro" class="intro">
-    <div class="intro__mark">
-      <svg viewBox="0 0 120 120" aria-hidden="true"><path d="M60 8 L104 112 M60 8 L16 112 M34 72 H86" /></svg>
-    </div>
+    <div class="intro__mark"><svg viewBox="0 0 120 120" aria-hidden="true"><path d="M60 8 L104 112 M60 8 L16 112 M34 72 H86" /></svg></div>
     <div class="intro__name">AURELIA</div>
     <div class="intro__sub">RESIDENCES · THE MARINA</div>
     <div class="intro__bar"><span id="introBar"></span></div>
+    <div id="introStep" class="intro__step">Preparing materials…</div>
   </div>
 
   <!-- Top bar -->
   <header class="topbar">
-    <button id="backBtn" class="pill pill--ghost hidden" type="button">&larr; Back to tower</button>
-    <div class="brand">
-      <div class="brand__name">AURELIA</div>
-      <div class="brand__sub">RESIDENCES</div>
+    <div class="brand"><div class="brand__name">AURELIA</div><div class="brand__sub">RESIDENCES</div></div>
+    <nav class="topnav" aria-label="Main">
+      <button id="filterBtn" class="navbtn" type="button">Find a home</button>
+      <button id="shortlistBtn" class="navbtn" type="button">Shortlist <span id="shortlistCount" class="badge">0</span></button>
+    </nav>
+    <div class="topright">
+      <div class="seg" role="group" aria-label="Time of day">
+        <button data-tod="day" type="button" title="Day">Day</button>
+        <button data-tod="sunset" type="button" class="is-on" title="Sunset">Sunset</button>
+        <button data-tod="night" type="button" title="Night">Night</button>
+      </div>
+      <select id="currency" class="cur" aria-label="Currency">
+        <option value="AED">AED</option><option value="USD">USD</option><option value="INR">INR</option>
+      </select>
+      <button id="registerBtn" class="pill pill--blue" type="button">Enquire</button>
     </div>
-    <button id="registerBtn" class="pill pill--blue" type="button">Register interest</button>
   </header>
 
-  <!-- Floor picker (tower view) -->
-  <aside id="floorPanel" class="glass panel">
-    <h1 class="panel__title">Choose<br />your floor</h1>
-    <p class="panel__hint">Move along the tower to light up a floor. Select it to fly in through the glass.</p>
-    <div class="panel__level"><span class="panel__levelLabel">Level</span><span id="levelNum">12</span></div>
-    <div id="unitType" class="panel__type">One bedroom</div>
-    <div id="unitMeta" class="panel__meta">120 m² · terrace on the Gulf</div>
-    <div class="panel__stepper">
-      <button id="downBtn" class="round" type="button" aria-label="Lower floor">&#8595;</button>
-      <button id="enterBtn" class="pill pill--blue pill--wide" type="button">Enter level 12</button>
-      <button id="upBtn" class="round" type="button" aria-label="Higher floor">&#8593;</button>
+  <!-- Filters drawer -->
+  <aside id="filters" class="glass drawer hidden" aria-label="Find a home">
+    <div class="drawer__head"><h2>Find your home</h2><button class="x" data-close="filters" type="button" aria-label="Close">&times;</button></div>
+    <div class="field">
+      <div class="label">Bedrooms</div>
+      <div class="chips" id="bedChips">
+        <button class="chip is-active" data-beds="any" type="button">Any</button>
+        <button class="chip" data-beds="1" type="button">1</button>
+        <button class="chip" data-beds="2" type="button">2</button>
+        <button class="chip" data-beds="3" type="button">3</button>
+        <button class="chip" data-beds="4" type="button">4+</button>
+      </div>
     </div>
+    <div class="field">
+      <div class="label">View</div>
+      <div id="viewChecks" class="checks"></div>
+    </div>
+    <div class="field">
+      <div class="label">Budget up to <strong id="budgetVal"></strong></div>
+      <input id="budget" type="range" min="0" max="100" value="100" />
+    </div>
+    <label class="toggle"><input id="availOnly" type="checkbox" checked /> <span>Available homes only</span></label>
+    <div class="results"><span id="matchCount">0</span> homes match <span class="hint">· gold floors on the tower</span></div>
+    <ul id="matchList" class="matchlist"></ul>
   </aside>
 
-  <!-- Floor tag that follows the hovered floor -->
-  <div id="floorTag" class="floortag"><span class="floortag__line"></span><span id="floorTagNum">12</span></div>
-
-  <!-- Interior tour -->
-  <nav id="tourNav" class="glass tour hidden" aria-label="Apartment rooms">
-    <div class="tour__head"><span id="tourLevel">Level 12</span> · <span id="tourType">One bedroom</span></div>
-    <div class="tour__rooms">
-      <button class="chip is-active" data-room="living" type="button">Living</button>
-      <button class="chip" data-room="dining" type="button">Dining</button>
-      <button class="chip" data-room="terrace" type="button">Terrace view</button>
-      <button class="chip" data-room="bath" type="button">Master bath</button>
+  <!-- Floor / unit panel -->
+  <aside id="floorPanel" class="glass panel hidden" aria-live="polite">
+    <div class="panel__top">
+      <div>
+        <div class="eyebrow">Choose your floor</div>
+        <div class="panel__level"><span class="panel__levelLabel">Level</span><span id="levelNum">12</span></div>
+        <div id="floorSummary" class="panel__meta"></div>
+      </div>
+      <div class="stepper">
+        <button id="upBtn" class="round" type="button" aria-label="Higher floor">&#8593;</button>
+        <button id="downBtn" class="round" type="button" aria-label="Lower floor">&#8595;</button>
+      </div>
     </div>
-    <div class="tour__hint">Drag to look around</div>
-  </nav>
+    <svg id="floorPlan" class="floorplan" viewBox="0 0 220 220" aria-label="Floor plan"></svg>
+    <div id="unitCard" class="unit"></div>
+  </aside>
 
-  <div id="flash" class="flash"></div>
+  <div id="floorTag" class="floortag"><span class="floortag__line"></span><span id="floorTagText">12</span></div>
 
-  <!-- Register interest modal -->
-  <div id="modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  <!-- Interior HUD -->
+  <button id="backBtn" class="pill pill--ghost backbtn hidden" type="button">&larr; Back to tower</button>
+  <div id="hotspots" class="hotspots"></div>
+  <div id="tip" class="glass tip hidden"></div>
+  <aside id="miniCard" class="glass mini hidden">
+    <div id="miniHead" class="mini__head"></div>
+    <svg id="miniMap" class="minimap" viewBox="0 0 160 110" aria-label="Apartment plan"></svg>
+    <div class="mini__hint">Click a room, or click the floor to walk. Drag to look around.</div>
+  </aside>
+  <nav id="tourNav" class="glass tour hidden" aria-label="Rooms"><div id="roomChips" class="tour__rooms"></div></nav>
+  <aside id="tourInfo" class="glass tourinfo hidden"></aside>
+
+  <div id="toast" class="toast"></div>
+
+  <!-- Payment plan modal -->
+  <div id="planModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="planTitle">
+    <div class="glass modal__card modal__card--wide">
+      <button class="modal__close" data-close="planModal" type="button" aria-label="Close">&times;</button>
+      <h2 id="planTitle">Payment plan</h2>
+      <div id="planBody"></div>
+    </div>
+  </div>
+
+  <!-- Shortlist modal -->
+  <div id="listModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="listTitle">
+    <div class="glass modal__card modal__card--wide">
+      <button class="modal__close" data-close="listModal" type="button" aria-label="Close">&times;</button>
+      <h2 id="listTitle">Your shortlist</h2>
+      <div id="listBody"></div>
+    </div>
+  </div>
+
+  <!-- Enquiry modal -->
+  <div id="leadModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="leadTitle">
     <form id="leadForm" class="glass modal__card">
-      <button id="modalClose" class="modal__close" type="button" aria-label="Close">&times;</button>
-      <h2 id="modalTitle">Register your interest</h2>
-      <p class="modal__lead">Our sales team will share floor plans and pricing for <strong id="modalLevel">Level 12</strong>.</p>
+      <button class="modal__close" data-close="leadModal" type="button" aria-label="Close">&times;</button>
+      <h2 id="leadTitle">Book a private viewing</h2>
+      <p class="modal__lead">About <strong id="leadUnits">AURELIA Residences</strong>. A sales consultant will reply within one business day.</p>
       <label>Full name<input name="name" required autocomplete="name" /></label>
       <label>Email<input name="email" type="email" required autocomplete="email" /></label>
       <label>Phone<input name="phone" type="tel" autocomplete="tel" /></label>
-      <button class="pill pill--blue pill--wide" type="submit">Send</button>
+      <label>Preferred contact
+        <select name="contact"><option>WhatsApp</option><option>Phone call</option><option>Email</option><option>Video tour</option></select>
+      </label>
+      <button class="pill pill--blue pill--wide" type="submit">Send request</button>
       <p id="formMsg" class="modal__msg" aria-live="polite"></p>
     </form>
   </div>
