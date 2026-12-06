@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>AURELIA Residences · Choose your floor</title>
+  <meta name="description" content="AURELIA Residences: an interactive 3D tower on the Gulf. Choose your floor and step inside." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three.module.min.js" } }
+  </script>
+</head>
+<body>
+  <canvas id="scene" aria-label="Interactive 3D view of the AURELIA tower"></canvas>
+
+  <!-- Loading / brand intro -->
+  <div id="intro" class="intro">
+    <div class="intro__mark">
+      <svg viewBox="0 0 120 120" aria-hidden="true"><path d="M60 8 L104 112 M60 8 L16 112 M34 72 H86" /></svg>
+    </div>
+    <div class="intro__name">AURELIA</div>
+    <div class="intro__sub">RESIDENCES · THE MARINA</div>
+    <div class="intro__bar"><span id="introBar"></span></div>
+  </div>
+
+  <!-- Top bar -->
+  <header class="topbar">
+    <button id="backBtn" class="pill pill--ghost hidden" type="button">&larr; Back to tower</button>
+    <div class="brand">
+      <div class="brand__name">AURELIA</div>
+      <div class="brand__sub">RESIDENCES</div>
+    </div>
+    <button id="registerBtn" class="pill pill--blue" type="button">Register interest</button>
+  </header>
+
+  <!-- Floor picker (tower view) -->
+  <aside id="floorPanel" class="glass panel">
+    <h1 class="panel__title">Choose<br />your floor</h1>
+    <p class="panel__hint">Move along the tower to light up a floor. Select it to fly in through the glass.</p>
+    <div class="panel__level"><span class="panel__levelLabel">Level</span><span id="levelNum">12</span></div>
+    <div id="unitType" class="panel__type">One bedroom</div>
+    <div id="unitMeta" class="panel__meta">120 m² · terrace on the Gulf</div>
+    <div class="panel__stepper">
+      <button id="downBtn" class="round" type="button" aria-label="Lower floor">&#8595;</button>
+      <button id="enterBtn" class="pill pill--blue pill--wide" type="button">Enter level 12</button>
+      <button id="upBtn" class="round" type="button" aria-label="Higher floor">&#8593;</button>
+    </div>
+  </aside>
+
+  <!-- Floor tag that follows the hovered floor -->
+  <div id="floorTag" class="floortag"><span class="floortag__line"></span><span id="floorTagNum">12</span></div>
+
+  <!-- Interior tour -->
+  <nav id="tourNav" class="glass tour hidden" aria-label="Apartment rooms">
+    <div class="tour__head"><span id="tourLevel">Level 12</span> · <span id="tourType">One bedroom</span></div>
+    <div class="tour__rooms">
+      <button class="chip is-active" data-room="living" type="button">Living</button>
+      <button class="chip" data-room="dining" type="button">Dining</button>
+      <button class="chip" data-room="terrace" type="button">Terrace view</button>
+      <button class="chip" data-room="bath" type="button">Master bath</button>
+    </div>
+    <div class="tour__hint">Drag to look around</div>
+  </nav>
+
+  <div id="flash" class="flash"></div>
+
+  <!-- Register interest modal -->
+  <div id="modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <form id="leadForm" class="glass modal__card">
+      <button id="modalClose" class="modal__close" type="button" aria-label="Close">&times;</button>
+      <h2 id="modalTitle">Register your interest</h2>
+      <p class="modal__lead">Our sales team will share floor plans and pricing for <strong id="modalLevel">Level 12</strong>.</p>
+      <label>Full name<input name="name" required autocomplete="name" /></label>
+      <label>Email<input name="email" type="email" required autocomplete="email" /></label>
+      <label>Phone<input name="phone" type="tel" autocomplete="tel" /></label>
+      <button class="pill pill--blue pill--wide" type="submit">Send</button>
+      <p id="formMsg" class="modal__msg" aria-live="polite"></p>
+    </form>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
