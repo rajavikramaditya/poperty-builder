@@ -1,9 +1,8 @@
-import { unitsOn, byId, fmt, matches, paymentPlan, emi, shortlist, VIEWS, floorSummary } from './data.js';
+import { unitsOn, byId, fmt, matches, paymentPlan, emi, shortlist, VIEWS, floorSummary, FLOORS } from './data.js';
 
 export const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const SQFT = 10.7639;
-const STATUS_FILL = { available: '#3e9f74', reserved: '#c4912f', sold: '#5d6168' };
 const STATUS_TEXT = { available: 'Available', reserved: 'Reserved', sold: 'Sold' };
 
 export function toast(msg) {
@@ -16,6 +15,14 @@ export function toast(msg) {
 
 export function show(id, on = true) { $(id).classList.toggle('hidden', !on); }
 
+const ICON = {
+  plan: '<svg viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="11" height="11" rx="1.5"/><path d="M2.5 6h11M6 6v7.5"/></svg>',
+  save: '<svg viewBox="0 0 16 16"><path d="M8 13.5S2.5 10.2 2.5 6.3A2.8 2.8 0 0 1 8 5a2.8 2.8 0 0 1 5.5 1.3C13.5 10.2 8 13.5 8 13.5z"/></svg>',
+  saved: '<svg viewBox="0 0 16 16"><path fill="currentColor" d="M8 13.5S2.5 10.2 2.5 6.3A2.8 2.8 0 0 1 8 5a2.8 2.8 0 0 1 5.5 1.3C13.5 10.2 8 13.5 8 13.5z"/></svg>',
+  share: '<svg viewBox="0 0 16 16"><path d="M6.5 9.5l3-3M7 4.5l1.3-1.3a2.5 2.5 0 0 1 3.5 3.5L10.5 8M9 11.5l-1.3 1.3a2.5 2.5 0 0 1-3.5-3.5L5.5 8"/></svg>',
+  mail: '<svg viewBox="0 0 16 16"><rect x="2" y="3.5" width="12" height="9" rx="1.5"/><path d="M2.5 4.5L8 9l5.5-4.5"/></svg>',
+};
+
 /* ---------- floor plan (top view; marina at the bottom, as seen from the default camera) ---------- */
 function poly(d, pts) {
   const t = [d[1], -d[0]];
@@ -23,66 +30,75 @@ function poly(d, pts) {
 }
 export function renderFloorPlan(svg, L, selId, filterOn, onPick) {
   const list = unitsOn(L);
-  let h = `<rect x="14" y="14" width="192" height="192" rx="34" fill="rgba(255,255,255,0.05)" stroke="rgba(255,255,255,0.25)" stroke-dasharray="3 3"/>`;
+  let h = '';
   list.forEach((u) => {
     let shape;
     if (u.span === 'full') {
-      shape = `<path class="u" fill-rule="evenodd" d="M24 44 Q24 24 44 24 H176 Q196 24 196 44 V176 Q196 196 176 196 H44 Q24 196 24 176 Z M82 82 H138 V138 H82 Z"`;
+      shape = `<path class="u" fill-rule="evenodd" d="M20 44 Q20 20 44 20 H176 Q200 20 200 44 V176 Q200 200 176 200 H44 Q20 200 20 176 Z M80 80 H140 V140 H80 Z"`;
     } else if (list.length === 2) {
-      shape = `<polygon class="u" points="${poly(u.dir, [[0, -86], [70, -86], [86, -70], [86, 70], [70, 86], [0, 86], [0, 28], [28, 28], [28, -28], [0, -28]])}"`;
+      shape = `<polygon class="u" points="${poly(u.dir, [[0, -90], [72, -90], [90, -72], [90, 72], [72, 90], [0, 90], [0, 30], [30, 30], [30, -30], [0, -30]])}"`;
     } else {
-      shape = `<polygon class="u" points="${poly(u.dir, [[86, -86], [86, 86], [28, 28], [28, -28]])}"`;
+      shape = `<polygon class="u" points="${poly(u.dir, [[90, -90], [90, 90], [30, 30], [30, -30]])}"`;
     }
-    const cls = `${u.id === selId ? ' sel' : ''}${filterOn && !matches(u) ? ' dim' : ''}`;
-    h += shape.replace('class="u"', `class="u${cls}"`) + ` fill="${STATUS_FILL[u.status]}" data-id="${u.id}"/>`;
-    const k = u.span === 'full' ? 0 : list.length === 2 ? 55 : 60;
-    const lx = 110 + u.dir[0] * k, ly = 110 + u.dir[1] * k + (u.span === 'full' ? 48 : 0);
-    h += `<text x="${lx}" y="${ly - 3}" text-anchor="middle" font-weight="600">${esc(u.code === 'PH' ? 'PH' : u.code)}</text>`;
-    h += `<text x="${lx}" y="${ly + 8}" text-anchor="middle" opacity="0.85">${u.beds} BR</text>`;
+    const cls = ` s-${u.status}${u.id === selId ? ' sel' : ''}${filterOn && !matches(u) ? ' dim' : ''}`;
+    h += shape.replace('class="u"', `class="u${cls}"`) + ` data-id="${u.id}"><title>Residence ${esc(u.id)}</title></${u.span === 'full' ? 'path' : 'polygon'}>`;
+    const k = u.span === 'full' ? 0 : list.length === 2 ? 58 : 62;
+    const lx = 110 + u.dir[0] * k, ly = 110 + u.dir[1] * k + (u.span === 'full' ? 58 : 0);
+    h += `<text class="${u.id === selId ? 'sel' : ''}" x="${lx}" y="${ly + 6}" text-anchor="middle">${esc(u.code)}</text>`;
   });
-  h += `<rect x="86" y="86" width="48" height="48" rx="6" fill="rgba(0,0,0,0.45)"/><text x="110" y="113" text-anchor="middle" opacity="0.7">Lifts</text>`;
-  h += `<text class="compass" x="110" y="217" text-anchor="middle">MARINA</text>`;
-  h += `<text class="compass" x="110" y="9" text-anchor="middle">CITY</text>`;
-  h += `<text class="compass" x="214" y="110" text-anchor="middle" transform="rotate(90 214 110)">SUNSET SEA</text>`;
-  h += `<text class="compass" x="6" y="110" text-anchor="middle" transform="rotate(-90 6 110)">OPEN GULF</text>`;
+  h += `<rect class="core" x="84" y="84" width="52" height="52" rx="4"/>`;
   svg.innerHTML = h;
   svg.querySelectorAll('.u').forEach((el) => el.addEventListener('click', () => onPick(el.dataset.id)));
 }
 
 export function renderFloorSummary(L) {
   const s = floorSummary(L);
-  $('levelNum').textContent = L;
+  $('levelNum').textContent = L === FLOORS ? `${L} · Penthouse` : L >= FLOORS - 2 ? `${L} · Sky villas` : L;
   $('floorSummary').innerHTML = s.available
-    ? `<b>${s.available}</b> of ${s.total} homes available · from <b>${fmt(s.from, { short: true })}</b>`
-    : `All ${s.total} homes on this level are sold or reserved`;
+    ? `${s.available} of ${s.total} available · from ${fmt(s.from, { short: true })}`
+    : 'Sold out';
+}
+
+/* vertical floor rail (24 → 1) with a dot per home showing its status */
+export function renderRail(onPick) {
+  const el = $('railList');
+  let h = '';
+  for (let L = FLOORS; L >= 1; L--) {
+    const avail = floorSummary(L).available;
+    h += `<li><button class="rail__item${avail ? '' : ' out'}" data-level="${L}" type="button" title="Level ${L}: ${avail ? `${avail} available` : 'sold out'}">${L}</button></li>`;
+  }
+  el.innerHTML = h;
+  el.querySelectorAll('[data-level]').forEach((b) => b.addEventListener('click', () => onPick(+b.dataset.level)));
+}
+export function updateRail(cur, matchLevels) {
+  document.querySelectorAll('#railList .rail__item').forEach((b) => {
+    const L = +b.dataset.level;
+    b.classList.toggle('cur', L === cur);
+    b.classList.toggle('match', !!(matchLevels && matchLevels[L]));
+    if (L === cur) b.scrollIntoView({ block: 'nearest' });
+  });
 }
 
 /* ---------- unit card ---------- */
+const FACES = { city: 'east', sunset: 'west', marina: 'south', gulf: 'north' };
 export function unitSpecsHTML(u) {
-  return `
-    <div class="specs">
-      <div class="spec"><b>${u.beds} bed · ${u.baths} bath</b><span>${esc(u.type)}</span></div>
-      <div class="spec"><b>${u.internal} m²</b><span>${Math.round(u.internal * SQFT).toLocaleString()} sq ft internal</span></div>
-      <div class="spec"><b>${u.terrace} m²</b><span>Terrace</span></div>
-      <div class="spec"><b>${esc(VIEWS[u.view].label)}</b><span>Faces ${u.view === 'city' ? 'east' : u.view === 'sunset' ? 'west' : u.view === 'marina' ? 'south' : 'north'}</span></div>
-    </div>`;
+  const face = FACES[u.view];
+  return `<div class="specline">${u.beds} bed<i></i>${u.internal} m²<i></i>${u.terrace} m² terrace<i></i>${face[0].toUpperCase() + face.slice(1)} facing</div>`;
 }
 export function renderUnitCard(el, u, h) {
   const listed = shortlist.has(u.id);
   el.innerHTML = `
-    <div class="unit__row"><div class="unit__id">Residence ${esc(u.id)}</div><span class="status status--${u.status}">${STATUS_TEXT[u.status]}</span></div>
-    <div class="unit__type">${esc(u.type)} · Level ${u.level}</div>
-    <div class="unit__price">${u.status === 'sold' ? '<span style="opacity:.6">Sold</span>' : fmt(u.price)}</div>
-    <div class="unit__small">${u.status === 'sold' ? 'Similar homes on higher levels may still be available' : `${fmt(u.ppsf)} / sq ft · service charge ≈ ${fmt(u.service, { short: true })} / yr`}</div>
+    <div class="unit__row"><div class="unit__id">Residence ${esc(u.id)}</div><span class="status"><i class="dot ${u.status}"></i>${STATUS_TEXT[u.status]}</span></div>
+    <div class="unit__type">${esc(u.type)} · ${esc(VIEWS[u.view].label)}</div>
+    <div class="unit__price">${u.status === 'sold' ? '<span style="color:var(--muted)">Sold</span>' : fmt(u.price)}</div>
     ${unitSpecsHTML(u)}
-    <div class="unit__actions">
-      <button class="pill pill--gold pill--wide" data-a="tour" type="button">Step inside · 3D tour</button>
-      <button class="pill pill--ghost" data-a="list" type="button">${listed ? '♥ Shortlisted' : '♡ Shortlist'}</button>
-      <button class="pill pill--ghost" data-a="plan" type="button" ${u.status === 'sold' ? 'disabled' : ''}>Payment plan</button>
-      <button class="pill pill--ghost" data-a="share" type="button">Share link</button>
-      <button class="pill pill--ghost" data-a="enquire" type="button">${u.status === 'available' ? 'Enquire' : 'Join waitlist'}</button>
-    </div>
-    <p class="unit__note">The tour shows this home's real orientation and view from level ${u.level}. Prices are indicative and include the floor and view premium.</p>`;
+    <button class="btn btn--cta" data-a="tour" type="button"><span>Explore the residence in 3D</span><span>→</span></button>
+    <div class="unit__links">
+      <button class="textbtn" data-a="plan" type="button" ${u.status === 'sold' ? 'disabled' : ''}>${ICON.plan}Payment plan</button>
+      <button class="textbtn${listed ? ' on' : ''}" data-a="list" type="button">${listed ? ICON.saved : ICON.save}${listed ? 'Saved' : 'Save'}</button>
+      <button class="textbtn" data-a="share" type="button">${ICON.share}Share</button>
+      <button class="textbtn" data-a="enquire" type="button">${ICON.mail}${u.status === 'available' ? 'Enquire' : 'Waitlist'}</button>
+    </div>`;
   el.querySelectorAll('[data-a]').forEach((b) => b.addEventListener('click', () => h[b.dataset.a](u)));
 }
 
@@ -158,7 +174,7 @@ export function openShortlist(h) {
           ${row('', (u) => `<button class="linkbtn" data-view="${u.id}" type="button">View</button> · <button class="linkbtn" data-rm="${u.id}" type="button">Remove</button>`)}
         </tbody>
       </table>
-      <button id="enquireAll" class="pill pill--blue" type="button">Enquire about all ${list.length}</button>`;
+      <button id="enquireAll" class="btn btn--ink" type="button">Enquire about all ${list.length}</button>`;
     $('listBody').querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => h.view(b.dataset.view)));
     $('listBody').querySelectorAll('[data-rm]').forEach((b) => b.addEventListener('click', () => h.remove(b.dataset.rm)));
     $('enquireAll').addEventListener('click', () => h.enquire(list));
@@ -190,8 +206,8 @@ export function renderMiniMap(svg, rooms, cur, onRoom) {
     h += `<rect class="room${id === cur ? ' cur' : ''}" data-room="${id}" x="${x}" y="${y}" width="${w}" height="${hh}" rx="1.5"/>`;
     h += `<text x="${x + w / 2}" y="${y + hh / 2 + 2}" text-anchor="middle">${esc(rooms[id].label)}</text>`;
   });
-  h += `<line x1="${MM.x(-7.5)}" y1="${MM.y(0)}" x2="${MM.x(7.5)}" y2="${MM.y(0)}" stroke="#9fd3ff" stroke-width="1.2"/>`;
-  h += `<g id="mmMarker"><path d="M0 0 L-7 -14 L7 -14 Z" fill="rgba(230,176,92,0.45)"/><circle r="2.6" fill="#e6b05c" stroke="#fff" stroke-width="0.8"/></g>`;
+  h += `<line x1="${MM.x(-7.5)}" y1="${MM.y(0)}" x2="${MM.x(7.5)}" y2="${MM.y(0)}" stroke="#7fa7c4" stroke-width="1.2"/>`;
+  h += `<g id="mmMarker"><path d="M0 0 L-7 -14 L7 -14 Z" fill="rgba(154,112,70,0.35)"/><circle r="2.6" fill="#1d1f24" stroke="#fff" stroke-width="0.8"/></g>`;
   svg.innerHTML = h;
   svg.querySelectorAll('.room').forEach((r) => r.addEventListener('click', () => onRoom(r.dataset.room)));
 }
@@ -211,15 +227,17 @@ export function setActiveChip(cur) {
 }
 export function renderTourInfo(u, h) {
   const el = $('tourInfo');
+  const listed = shortlist.has(u.id);
   el.innerHTML = `
-    <div class="unit__row"><div class="unit__id">Residence ${esc(u.id)}</div><span class="status status--${u.status}">${STATUS_TEXT[u.status]}</span></div>
+    <div class="unit__row"><div class="unit__id">Residence ${esc(u.id)}</div><span class="status"><i class="dot ${u.status}"></i>${STATUS_TEXT[u.status]}</span></div>
     <div class="unit__type">${esc(u.type)} · ${esc(VIEWS[u.view].label)}</div>
     <div class="unit__price">${u.status === 'sold' ? 'Sold' : fmt(u.price)}</div>
     <div class="unit__small">${u.internal} m² + ${u.terrace} m² terrace${u.beds >= 4 ? ' · representative interiors' : ''}</div>
-    <div class="unit__actions">
-      <button class="pill pill--blue pill--wide" data-a="enquire" type="button">${u.status === 'available' ? 'Book a viewing' : 'Join waitlist'}</button>
-      <button class="pill pill--ghost" data-a="plan" type="button" ${u.status === 'sold' ? 'disabled' : ''}>Payment plan</button>
-      <button class="pill pill--ghost" data-a="list" type="button">${shortlist.has(u.id) ? '♥ Saved' : '♡ Save'}</button>
+    <button class="btn btn--cta" data-a="enquire" type="button"><span>${u.status === 'available' ? 'Book a private viewing' : 'Join the waitlist'}</span><span>→</span></button>
+    <div class="unit__links">
+      <button class="textbtn" data-a="plan" type="button" ${u.status === 'sold' ? 'disabled' : ''}>${ICON.plan}Payment plan</button>
+      <button class="textbtn${listed ? ' on' : ''}" data-a="list" type="button">${listed ? ICON.saved : ICON.save}${listed ? 'Saved' : 'Save'}</button>
+      <button class="textbtn" data-a="share" type="button">${ICON.share}Share</button>
     </div>`;
   el.querySelectorAll('[data-a]').forEach((b) => b.addEventListener('click', () => h[b.dataset.a](u)));
 }

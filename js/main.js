@@ -73,9 +73,10 @@ function applyProjection() {
     camera.aspect = w / fullH;
     camera.setViewOffset(w, fullH, 0, h * 0.55 * k, w, h);
   } else {
-    const fullW = w * (1 + 0.24 * k);
+    // push the tower right of centre, between the home panel (left) and the floor rail (right)
+    const fullW = w * (1 + 0.2 * k);
     camera.aspect = fullW / h;
-    camera.setViewOffset(fullW, h, w * 0.24 * k, 0, w, h);
+    camera.setViewOffset(fullW, h, 0, 0, w, h);
   }
   camera.updateProjectionMatrix();
 }
@@ -107,6 +108,7 @@ function selectUnit(id, { rotate = true } = {}) {
   S.unit = id; S.level = u.level;
   UI.renderFloorSummary(u.level);
   UI.renderFloorPlan($('floorPlan'), u.level, id, S.filterOn, (pid) => selectUnit(pid));
+  UI.updateRail(u.level, S.filterOn ? S.floorMatch : null);
   UI.renderUnitCard($('unitCard'), u, unitHandlers);
   document.querySelectorAll('#matchList li').forEach((li) => li.classList.toggle('sel', li.dataset.id === id));
   history.replaceState(null, '', `#unit=${encodeURIComponent(id)}`);
@@ -147,7 +149,10 @@ function applyFilters() {
   list.forEach((u) => { S.floorMatch[u.level] = true; });
   S.filterOn = !$('filters').classList.contains('hidden') || !filtersDefault();
   UI.renderMatches(list, S.unit, (id) => selectUnit(id));
-  if (S.unit) UI.renderFloorPlan($('floorPlan'), S.level, S.unit, S.filterOn, (pid) => selectUnit(pid));
+  if (S.unit) {
+    UI.renderFloorPlan($('floorPlan'), S.level, S.unit, S.filterOn, (pid) => selectUnit(pid));
+    UI.updateRail(S.level, S.filterOn ? S.floorMatch : null);
+  }
 }
 function budgetLabel() {
   const k = +$('budget').value / 100;
@@ -181,6 +186,7 @@ function setMode(m) {
 }
 function showTowerUI(on) {
   UI.show('floorPanel', on);
+  UI.show('floorRail', on);
   $('floorTag').style.opacity = on ? 1 : 0;
   if (!on) { UI.show('filters', false); $('filterBtn').classList.remove('is-on'); }
 }
@@ -663,8 +669,13 @@ const FinishShader = {
     void main() {
       vec4 c = texture2D(tDiffuse, vUv);
       float d = distance(vUv, vec2(0.5));
-      c.rgb *= mix(1.0, 0.74, smoothstep(0.42, 0.95, d));
-      c.rgb += (h(vUv * uRes + fract(uTime) * 100.0) - 0.5) * 0.022;
+      // gentle grade: a little saturation and contrast, warm highlights, cool shadows
+      float l = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722));
+      c.rgb = mix(vec3(l), c.rgb, 1.1);
+      c.rgb = clamp((c.rgb - 0.5) * 1.05 + 0.5, 0.0, 1.0);
+      c.rgb += vec3(0.010, 0.004, -0.008) * smoothstep(0.55, 1.0, l) + vec3(-0.006, 0.0, 0.010) * (1.0 - smoothstep(0.0, 0.35, l));
+      c.rgb *= mix(1.0, 0.84, smoothstep(0.5, 1.0, d));
+      c.rgb += (h(vUv * uRes + fract(uTime) * 100.0) - 0.5) * 0.016;
       gl_FragColor = c;
     }`,
 };
@@ -715,6 +726,7 @@ async function boot() {
   apt.root.visible = false;
   progress(1, 'Welcome');
 
+  UI.renderRail((L) => setLevel(L));
   initFilters();
   applyFilters();
   refreshShortlist();

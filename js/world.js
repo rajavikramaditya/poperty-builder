@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { Water } from 'three/addons/objects/Water.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import * as TX from './textures.js';
 import { FLOORS, FLOOR_H, BASE_Y, floorY, VIEWS } from './data.js';
 
@@ -72,13 +73,39 @@ function strip(pts, h, closed = false) {
 /* ================================================================== */
 export function buildWorld(renderer, onProgress = () => {}) {
   const scene = new THREE.Scene();
-  scene.fog = new THREE.FogExp2(0xd9b8a0, 0.00026);
+  scene.fog = new THREE.FogExp2(0xc9d2dc, 0.00012);
   const pmrem = new THREE.PMREMGenerator(renderer);
 
   /* ---------- Sky, sun, stars ---------- */
+  // The physical Sky lights the scene (environment map); what the camera sees is an
+  // art-directed gradient dome, so the backdrop stays a clean blue instead of grey haze.
   const sky = new Sky();
   sky.scale.setScalar(15000);
+  sky.visible = false;
   scene.add(sky);
+  const domeMat = new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false, fog: false,
+    uniforms: {
+      uTop: { value: new THREE.Color() }, uMid: { value: new THREE.Color() }, uHor: { value: new THREE.Color() },
+      uGlow: { value: new THREE.Color() }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uScale: { value: 1 },
+    },
+    vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); vec4 p = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * p; gl_Position.z = gl_Position.w; }',
+    fragmentShader: `
+      uniform vec3 uTop, uMid, uHor, uGlow, uSun; uniform float uScale; varying vec3 vDir;
+      void main() {
+        vec3 d = normalize(vDir);
+        float h = max(d.y, 0.0);
+        vec3 c = mix(uHor, uMid, smoothstep(0.0, 0.09, h));
+        c = mix(c, uTop, smoothstep(0.06, 0.55, h));
+        float s = max(dot(d, normalize(uSun)), 0.0);
+        c += uGlow * (pow(s, 6.0) * 0.55 + pow(s, 64.0) * 1.2) * (1.0 - smoothstep(0.0, 0.5, h) * 0.6);
+        if (d.y < 0.0) c = uHor;
+        gl_FragColor = vec4(c * uScale, 1.0);
+      }`,
+  });
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(14000, 48, 24), domeMat);
+  dome.renderOrder = -1;
+  scene.add(dome);
   const envScene = new THREE.Scene();
   const envSky = new Sky();
   envSky.scale.setScalar(50);
@@ -109,10 +136,10 @@ export function buildWorld(renderer, onProgress = () => {}) {
     textureWidth: 1024, textureHeight: 1024,
     waterNormals: TX.waterNormals(),
     sunDirection: new THREE.Vector3(), sunColor: 0xffffff, waterColor: 0x0b2a3a,
-    distortionScale: 2.2, fog: true,
+    distortionScale: 1.4, fog: true,
   });
   water.rotation.x = -Math.PI / 2;
-  water.material.uniforms.size.value = 2.5;
+  water.material.uniforms.size.value = 1.6;
   scene.add(water);
   onProgress(0.15);
 
@@ -284,6 +311,25 @@ export function buildWorld(renderer, onProgress = () => {}) {
   const rect = (x0, z0, x1, z1) => [new THREE.Vector2(x0, z0), new THREE.Vector2(x1, z0), new THREE.Vector2(x1, z1), new THREE.Vector2(x0, z1)];
   flat(rect(-3.5, 20, 3.5, 66), paverMat, 1.53);     // avenue to the marina
   flat(rect(-70, 58, 70, 66), paverMat, 1.53);       // promenade
+  // garden ring path and two diagonal walks
+  {
+    const ring = [], hole = [];
+    for (let i = 0; i < 96; i++) {
+      const th = (i / 96) * Math.PI * 2;
+      const [x, z] = superPoint(th, 1, 2.6);
+      ring.push(new THREE.Vector2(x * 58, -(z * 46 - 4)));
+      hole.push(new THREE.Vector2(x * 54.5, -(z * 42.5 - 4)));
+    }
+    const sh = new THREE.Shape(ring); sh.holes.push(new THREE.Path(hole.reverse()));
+    const g = new THREE.ShapeGeometry(sh, 2); g.rotateX(-Math.PI / 2);
+    const m = new THREE.Mesh(g, paverMat); m.position.y = 1.525; m.receiveShadow = true; site.add(m);
+    for (const sx of [-1, 1]) {
+      const d = new THREE.Mesh(new THREE.PlaneGeometry(3, 40), paverMat);
+      d.rotation.set(-Math.PI / 2, 0, sx * 0.85);
+      d.position.set(sx * 30, 1.527, -26);
+      d.receiveShadow = true; site.add(d);
+    }
+  }
 
   // pool deck
   const poolX = -32, poolZ = 30;
@@ -317,88 +363,89 @@ export function buildWorld(renderer, onProgress = () => {}) {
     piers.push(x);
   }
 
-  // yachts
+  // yachts: navy boot stripe, white topsides, teak deck, low superstructure with a wrap-around glass band
   function hullShape(L, W) {
     const s = new THREE.Shape();
     s.moveTo(-L / 2, -W / 2);
-    s.lineTo(L * 0.1, -W / 2);
-    s.quadraticCurveTo(L * 0.45, -W * 0.38, L / 2, 0);
-    s.quadraticCurveTo(L * 0.45, W * 0.38, L * 0.1, W / 2);
+    s.lineTo(L * 0.05, -W / 2);
+    s.bezierCurveTo(L * 0.32, -W / 2, L * 0.47, -W * 0.2, L / 2, 0);
+    s.bezierCurveTo(L * 0.47, W * 0.2, L * 0.32, W / 2, L * 0.05, W / 2);
     s.lineTo(-L / 2, W / 2);
-    s.lineTo(-L / 2, -W / 2);
+    s.closePath();
     return s;
   }
-  const hullGeo = new THREE.ExtrudeGeometry(hullShape(14, 4.2), { depth: 1.9, bevelEnabled: true, bevelThickness: 0.2, bevelSize: 0.2, bevelSegments: 3, curveSegments: 10 });
-  hullGeo.rotateX(-Math.PI / 2); hullGeo.translate(0, -0.6, 0);
-  const cabinGeo = new THREE.ExtrudeGeometry(hullShape(8, 3.4), { depth: 1.2, bevelEnabled: true, bevelThickness: 0.15, bevelSize: 0.15, bevelSegments: 2, curveSegments: 8 });
-  cabinGeo.rotateX(-Math.PI / 2); cabinGeo.translate(-1.6, 1.5, 0);
-  const bandGeo = new THREE.ExtrudeGeometry(hullShape(8.3, 3.55), { depth: 0.42, bevelEnabled: false, curveSegments: 8 });
-  bandGeo.rotateX(-Math.PI / 2); bandGeo.translate(-1.6, 1.95, 0);
-  const topGeo = new THREE.ExtrudeGeometry(hullShape(4.5, 2.8), { depth: 0.6, bevelEnabled: true, bevelThickness: 0.1, bevelSize: 0.1, bevelSegments: 2 });
-  topGeo.rotateX(-Math.PI / 2); topGeo.translate(-2.4, 2.8, 0);
-  const boatWhite = new THREE.MeshPhysicalMaterial({ color: 0xf8f8f6, roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.08 });
-  const boatGlass = new THREE.MeshStandardMaterial({ color: 0x15202a, roughness: 0.05, metalness: 0.9 });
+  const ext = (shape, depth, y) => {
+    const g = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 14 });
+    g.rotateX(-Math.PI / 2); g.translate(0, y, 0);
+    return g;
+  };
+  const yachtParts = [
+    [ext(hullShape(15, 4.3), 0.55, -0.35), new THREE.MeshStandardMaterial({ color: 0x1d2836, roughness: 0.35 })],
+    [ext(hullShape(15.2, 4.36), 1.15, 0.2), new THREE.MeshPhysicalMaterial({ color: 0xf7f6f2, roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.1 })],
+    [ext(hullShape(14.6, 4.0), 0.06, 1.35), new THREE.MeshStandardMaterial({ color: 0xb08a62, roughness: 0.7 })],
+    [(() => { const g = ext(hullShape(7.6, 3.3), 0.55, 1.41); g.translate(-1.9, 0, 0); return g; })(), new THREE.MeshPhysicalMaterial({ color: 0xf7f6f2, roughness: 0.2, clearcoat: 1 })],
+    [(() => { const g = ext(hullShape(7.8, 3.36), 0.5, 1.96); g.translate(-1.9, 0, 0); return g; })(), new THREE.MeshStandardMaterial({ color: 0x0f1820, roughness: 0.04, metalness: 0.9 })],
+    [(() => { const g = ext(hullShape(8.1, 3.5), 0.14, 2.46); g.translate(-2.1, 0, 0); return g; })(), new THREE.MeshPhysicalMaterial({ color: 0xf7f6f2, roughness: 0.2, clearcoat: 1 })],
+  ];
   const yachtSlots = [];
   piers.forEach((x) => {
-    for (let j = 0; j < 6; j++) for (const s of [-1, 1]) {
-      if (rand() < 0.18) continue;
-      const sc = 0.65 + rand() * 0.65;
-      yachtSlots.push({ x: x + s * (1.3 + 2.3 * sc + 0.4), z: 80 + j * 10.5, sc, s });
+    for (let j = 0; j < 5; j++) for (const s of [-1, 1]) {
+      if (rand() < 0.35) continue;
+      const sc = 0.75 + rand() * 0.55;
+      yachtSlots.push({ x: x + s * (1.3 + 2.2 * sc + 0.6), z: 82 + j * 12, sc, s });
     }
   });
-  const hulls = new THREE.InstancedMesh(hullGeo, boatWhite, yachtSlots.length);
-  const cabins = new THREE.InstancedMesh(cabinGeo, boatWhite, yachtSlots.length);
-  const bands = new THREE.InstancedMesh(bandGeo, boatGlass, yachtSlots.length);
-  const tops = new THREE.InstancedMesh(topGeo, boatWhite, yachtSlots.length);
   const q = new THREE.Quaternion(), v3 = new THREE.Vector3(), s3 = new THREE.Vector3();
-  yachtSlots.forEach((y, i) => {
-    // bow points away from the pier, boats moored stern-to
-    q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), y.s > 0 ? 0 : Math.PI);
-    v3.set(y.x, 0, y.z); s3.setScalar(y.sc);
-    m4.compose(v3, q, s3);
-    hulls.setMatrixAt(i, m4); cabins.setMatrixAt(i, m4); bands.setMatrixAt(i, m4);
-    if (y.sc > 0.95) tops.setMatrixAt(i, m4); else { m4.makeScale(0, 0, 0); tops.setMatrixAt(i, m4); }
+  yachtParts.forEach(([g, mat]) => {
+    const im = new THREE.InstancedMesh(g, mat, yachtSlots.length);
+    yachtSlots.forEach((y, i) => {
+      // moored bow-out, alongside the pier (bow toward open water, +z)
+      q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), -Math.PI / 2);
+      m4.compose(v3.set(y.x, 0, y.z), q, s3.setScalar(y.sc));
+      im.setMatrixAt(i, m4);
+    });
+    im.castShadow = true; im.receiveShadow = true;
+    site.add(im);
   });
-  hulls.castShadow = cabins.castShadow = true;
-  site.add(hulls, cabins, bands, tops);
 
-  /* ---------- palms and trees ---------- */
+  /* ---------- landscape: formal palm rows and clipped hedges ---------- */
   const palmSpots = [];
-  for (let i = 0; i < 46; i++) {
-    const th = rand() * Math.PI * 2;
-    const [x, z] = superPoint(th, 1, 2.6);
-    const k = 0.86 + rand() * 0.1;
-    palmSpots.push([x * 78 * k, z * 64 * k - 6]);
+  for (let i = 0; i < 16; i++) palmSpots.push([-67.5 + i * 9, 62]);                 // promenade
+  for (let i = 0; i < 10; i++) palmSpots.push([i % 2 ? 7.5 : -7.5, 24 + Math.floor(i / 2) * 8]); // avenue
+  for (let i = 0; i < 14; i++) {                                                       // plaza ring
+    const th = (i / 14) * Math.PI * 2 + 0.22;
+    const [x, z] = superPoint(th, 33, 4);
+    if (Math.abs(x) < 9 && z > 0) continue;
+    if (x > poolX - 16 && x < poolX + 16 && z > poolZ - 8 && z < poolZ + 8) continue;
+    palmSpots.push([x, z]);
   }
-  for (let i = 0; i < 18; i++) palmSpots.push([-66 + i * 7.8, 61.5]);
-  for (let i = 0; i < 8; i++) palmSpots.push([i % 2 ? 6 : -6, 26 + Math.floor(i / 2) * 9]);
+  for (let i = 0; i < 6; i++) palmSpots.push([poolX - 12.5 + i * 5, poolZ - 9.5]);    // pool
   const trunkTx = TX.trunk(); trunkTx.repeat.set(1, 6);
   const trunkMat = new THREE.MeshStandardMaterial({ map: trunkTx, roughness: 0.95 });
   const frondTx = TX.frond();
-  const frondMat = new THREE.MeshStandardMaterial({ map: frondTx, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.8 });
+  const frondMat = new THREE.MeshStandardMaterial({ map: frondTx, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.75, color: 0xe8f0d0 });
   const clamp01 = (v) => Math.min(1, Math.max(0, v));
   const trunkVariants = [0, 1, 2].map((k) => {
-    const h = 8 + k * 2;
-    const lean = 0.6 + k * 0.5;
-    const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0, 0), new THREE.Vector3(lean * 0.3, h * 0.4, 0), new THREE.Vector3(lean, h, 0)]);
-    const g = new THREE.TubeGeometry(curve, 16, 0.24, 7, false);
-    // taper
+    const h = 10.5 + k * 1.2;
+    const lean = 0.2 + k * 0.25;
+    const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0, 0), new THREE.Vector3(lean * 0.2, h * 0.5, 0), new THREE.Vector3(lean, h, 0)]);
+    const g = new THREE.TubeGeometry(curve, 16, 0.24, 8, false);
     const p = g.attributes.position;
     for (let i = 0; i < p.count; i++) {
       const y = p.getY(i) / h;
       const c = curve.getPoint(clamp01(y));
-      const t = 1.25 - y * 0.45;
+      const t = 1.3 - y * 0.45;
       p.setX(i, c.x + (p.getX(i) - c.x) * t);
       p.setZ(i, c.z + (p.getZ(i) - c.z) * t);
     }
     g.computeVertexNormals();
     return { geo: g, top: new THREE.Vector3(lean, h, 0) };
   });
-  const frondGeo = new THREE.PlaneGeometry(4.6, 1.3, 12, 2);
-  frondGeo.translate(2.3, 0, 0);
+  const frondGeo = new THREE.PlaneGeometry(4.4, 1.25, 14, 2);
+  frondGeo.translate(2.2, 0, 0);
   frondGeo.rotateX(-Math.PI / 2);
-  { const p = frondGeo.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i); p.setY(i, p.getY(i) + 0.55 * x - 0.13 * x * x - Math.abs(p.getZ(i)) * 0.25); } frondGeo.computeVertexNormals(); }
-  const FR = 13;
+  { const p = frondGeo.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i); p.setY(i, p.getY(i) + 0.5 * x - 0.15 * x * x - Math.abs(p.getZ(i)) * 0.3); } frondGeo.computeVertexNormals(); }
+  const FR = 16;
   const byVariant = [[], [], []];
   palmSpots.forEach((s, i) => byVariant[i % 3].push(s));
   const frondMesh = new THREE.InstancedMesh(frondGeo, frondMat, palmSpots.length * FR);
@@ -410,17 +457,16 @@ export function buildWorld(renderer, onProgress = () => {}) {
     im.castShadow = true;
     spots.forEach(([x, z], i) => {
       const rot = rand() * Math.PI * 2;
-      const sc = 0.85 + rand() * 0.3;
+      const sc = 0.95 + rand() * 0.12;
       q.setFromAxisAngle(up, rot);
       m4.compose(v3.set(x, 1.5, z), q, s3.setScalar(sc));
       im.setMatrixAt(i, m4);
       const topW = tv.top.clone().applyQuaternion(q).multiplyScalar(sc).add(v3);
       for (let f = 0; f < FR; f++) {
-        const yaw = (f / FR) * Math.PI * 2 + rand() * 0.4;
-        const pitch = f % 3 === 0 ? 0.35 : f % 3 === 1 ? -0.05 : -0.35;
-        const e = new THREE.Euler(0, yaw, pitch + (rand() - 0.5) * 0.2, 'YZX');
-        const fq = new THREE.Quaternion().setFromEuler(e);
-        m4.compose(topW, fq, s3.setScalar(sc * (0.85 + rand() * 0.3)));
+        const yaw = (f / FR) * Math.PI * 2 + rand() * 0.3;
+        const pitch = f % 2 ? 0.25 : -0.2;
+        const e = new THREE.Euler(0, yaw, pitch + (rand() - 0.5) * 0.15, 'YZX');
+        m4.compose(topW, new THREE.Quaternion().setFromEuler(e), s3.setScalar(sc * (1.3 + rand() * 0.25)));
         frondMesh.setMatrixAt(fi++, m4);
       }
     });
@@ -430,19 +476,26 @@ export function buildWorld(renderer, onProgress = () => {}) {
   frondMesh.castShadow = true;
   site.add(frondMesh);
 
-  const bushGeo = new THREE.IcosahedronGeometry(1, 2);
-  { const p = bushGeo.attributes.position; for (let i = 0; i < p.count; i++) { const k = 0.8 + rand() * 0.35; p.setXYZ(i, p.getX(i) * k, p.getY(i) * k * 0.8, p.getZ(i) * k); } bushGeo.computeVertexNormals(); }
-  const bushes = new THREE.InstancedMesh(bushGeo, new THREE.MeshStandardMaterial({ color: 0x3e5a2c, roughness: 1, flatShading: false }), 90);
-  for (let i = 0; i < 90; i++) {
-    const th = rand() * Math.PI * 2;
-    const [x, z] = superPoint(th, 1, 3);
-    const k = 0.42 + rand() * 0.18;
-    q.setFromAxisAngle(up, rand() * 6);
-    m4.compose(v3.set(x * 70 * k + 0, 1.9, z * 60 * k - 2), q, s3.set(1.2 + rand() * 1.6, 1 + rand(), 1.2 + rand() * 1.6));
-    bushes.setMatrixAt(i, m4);
+  // clipped hedges along the avenue, around the plaza and the pool deck
+  const hedgeSegs = [];
+  for (let z = 22; z < 57; z += 8) hedgeSegs.push([-10, z + 3, 1.2, 6.5], [10, z + 3, 1.2, 6.5]);
+  for (let i = 0; i < 28; i++) {
+    const th = (i / 28) * Math.PI * 2;
+    const [x, z] = superPoint(th, 29.5, 4);
+    if (Math.abs(x) < 6 && z > 0) continue;
+    if (x > poolX - 16 && x < poolX + 16 && z > poolZ - 8 && z < poolZ + 8) continue;
+    hedgeSegs.push([x, z, 4.6, 1.1, -th]);
   }
-  bushes.castShadow = true;
-  site.add(bushes);
+  hedgeSegs.push([poolX, poolZ + 9, 30, 1.1], [poolX - 16, poolZ, 1.1, 18]);
+  const hedgeGeo = new RoundedBoxGeometry(1, 1, 1, 3, 0.3);
+  const hedges = new THREE.InstancedMesh(hedgeGeo, new THREE.MeshStandardMaterial({ color: 0x46612f, roughness: 0.95 }), hedgeSegs.length);
+  hedgeSegs.forEach(([x, z, w, d, r = 0], i) => {
+    q.setFromAxisAngle(up, r);
+    m4.compose(v3.set(x, 2.05, z), q, s3.set(w, 1.1, d));
+    hedges.setMatrixAt(i, m4);
+  });
+  hedges.castShadow = hedges.receiveShadow = true;
+  site.add(hedges);
 
   // path lights (bollards)
   const bollardPos = [];
@@ -458,29 +511,43 @@ export function buildWorld(renderer, onProgress = () => {}) {
   site.add(poles, lamps);
   onProgress(0.55);
 
-  /* ---------- city on the horizon (behind the tower: local -z) ---------- */
+  /* ---------- skyline: glass towers on the far shore (behind the tower: local -z) ---------- */
   const cityTx = TX.cityWindows();
-  const cityMat = new THREE.MeshStandardMaterial({ color: 0x51606e, roughness: 0.25, metalness: 0.6, emissiveMap: cityTx, emissive: 0xffffff, emissiveIntensity: 0 });
-  const city = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), cityMat, 260);
-  for (let i = 0; i < 260; i++) {
-    const side = i < 200 ? -1 : 1;
-    const x = side < 0 ? -3400 + rand() * 3000 : 300 + rand() * 1900;
-    const z = -2600 - rand() * 700;
-    const tall = rand() < 0.1 ? 180 + rand() * 230 : 30 + rand() * 110;
-    m4.compose(v3.set(x, tall / 2, z), q.identity(), s3.set(25 + rand() * 45, tall, 25 + rand() * 45));
-    city.setMatrixAt(i, m4);
-  }
+  const glassTx = TX.cityGlass();
+  const cityMat = new THREE.MeshStandardMaterial({ color: 0xb9c6d2, map: glassTx, roughness: 0.12, metalness: 0.75, emissiveMap: cityTx, emissive: 0xffffff, emissiveIntensity: 0 });
+  const stoneMat = new THREE.MeshStandardMaterial({ color: 0xd9d2c6, map: glassTx, roughness: 0.55, metalness: 0.1, emissiveMap: cityTx, emissive: 0xffffff, emissiveIntensity: 0 });
   const cityGroup = new THREE.Group();
   cityGroup.rotation.y = BASE_THETA;
-  cityGroup.add(city);
   scene.add(cityGroup);
+  const N_BOX = 170, N_CYL = 26;
+  const boxes = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), cityMat, N_BOX);
+  const lows = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), stoneMat, 90);
+  const cyls = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.5, 0.5, 1, 24), cityMat, N_CYL);
+  const placeCity = (im, n, tallP, minH, maxH, wMin, wMax) => {
+    for (let i = 0; i < n; i++) {
+      const side = rand() < 0.72 ? -1 : 1;
+      const x = side < 0 ? -3300 + rand() * 2900 : 350 + rand() * 1800;
+      const z = -3900 - rand() * 900;
+      const hgt = rand() < tallP ? maxH * (0.55 + rand() * 0.45) : minH + rand() * (maxH * 0.4);
+      const w = wMin + rand() * (wMax - wMin);
+      m4.compose(v3.set(x, hgt / 2, z), q.setFromAxisAngle(up, (rand() - 0.5) * 0.3), s3.set(w, hgt, w * (0.7 + rand() * 0.5)));
+      im.setMatrixAt(i, m4);
+    }
+    cityGroup.add(im);
+  };
+  const shore = new THREE.Mesh(new THREE.BoxGeometry(9000, 6, 1100), new THREE.MeshStandardMaterial({ color: 0xa79c86, roughness: 1 }));
+  shore.position.set(-800, -1.5, -4350);
+  cityGroup.add(shore);
+  placeCity(boxes, N_BOX, 0.12, 40, 330, 30, 60);
+  placeCity(cyls, N_CYL, 0.4, 60, 300, 30, 50);
+  placeCity(lows, 90, 0, 15, 90, 40, 90);
   onProgress(0.7);
 
   /* ---------- Time of day ---------- */
   const PRESETS = {
-    day: { elev: 42, az: [-0.55, 0.83], turbidity: 2.5, rayleigh: 1.1, mie: 0.004, g: 0.8, sun: 0xfff3e2, sunI: 3.2, hemiI: 0.55, hemiSky: 0xcfe2f5, exposure: 0.3, windows: 0.05, down: 0, city: 0, lamps: 0, stars: 0, water: 0x0f4258, fog: 0xbfcfdf, fogD: 0.00012 },
-    sunset: { elev: 2.2, az: [0.82, -0.57], turbidity: 7, rayleigh: 2.6, mie: 0.006, g: 0.86, sun: 0xffa060, sunI: 3.4, hemiI: 0.55, hemiSky: 0xa9bfda, exposure: 0.52, windows: 0.9, down: 2.5, city: 0.35, lamps: 2, stars: 0, water: 0x0b2a3a, fog: 0xd8a98a, fogD: 0.00026 },
-    night: { elev: -5, az: [0.8, -0.6], turbidity: 1.5, rayleigh: 3.2, mie: 0.003, g: 0.8, sun: 0x8fa6ff, sunI: 0.45, hemiI: 0.22, hemiSky: 0x5a6f9c, exposure: 0.95, windows: 1.7, down: 6, city: 2.2, lamps: 6, stars: 0.85, water: 0x041521, fog: 0x1a2438, fogD: 0.00024 },
+    day: { dome: ['#2a66b8', '#6fa9e3', '#cfe3f3', '#fff4dc'], elev: 40, az: [-0.35, 0.94], turbidity: 1.8, rayleigh: 1.6, mie: 0.003, g: 0.8, sun: 0xfff4e6, sunI: 3.4, hemiI: 0.6, hemiSky: 0xcfe0f2, exposure: 0.34, windows: 0.04, down: 0, city: 0, lamps: 0, stars: 0, water: 0x0b6088, fog: 0xb0c8e0, fogD: 0.00009 },
+    sunset: { dome: ['#2f68b0', '#78ade2', '#cfe1f0', '#ffd8a6'], elev: 10, az: [0.86, 0.5], turbidity: 1.6, rayleigh: 3.0, mie: 0.003, g: 0.8, sun: 0xffc48a, sunI: 4.2, hemiI: 0.55, hemiSky: 0xb9cde4, exposure: 0.36, windows: 0.5, down: 1.2, city: 0.1, lamps: 0.9, stars: 0, water: 0x0a5a7e, fog: 0xa9c3dd, fogD: 0.00009 },
+    night: { dome: ['#060b16', '#0d1628', '#223049', '#2a3a5e'], elev: -5, az: [0.8, -0.6], turbidity: 1.5, rayleigh: 3.2, mie: 0.003, g: 0.8, sun: 0x8fa6ff, sunI: 0.45, hemiI: 0.25, hemiSky: 0x5a6f9c, exposure: 0.95, windows: 1.7, down: 6, city: 2.2, lamps: 6, stars: 0.85, water: 0x041521, fog: 0x1a2438, fogD: 0.00016 },
   };
   const sunDirWorld = new THREE.Vector3();
   let envRT = null;
@@ -493,6 +560,13 @@ export function buildWorld(renderer, onProgress = () => {}) {
     const el = THREE.MathUtils.degToRad(p.elev);
     const local = new THREE.Vector3(p.az[0] * Math.cos(el), Math.sin(el), p.az[1] * Math.cos(el)).normalize();
     sunDirWorld.copy(local).applyAxisAngle(up, BASE_THETA);
+    const lin = (hex) => new THREE.Color(hex);
+    domeMat.uniforms.uTop.value.copy(lin(p.dome[0]));
+    domeMat.uniforms.uMid.value.copy(lin(p.dome[1]));
+    domeMat.uniforms.uHor.value.copy(lin(p.dome[2]));
+    domeMat.uniforms.uGlow.value.copy(lin(p.dome[3]));
+    domeMat.uniforms.uSun.value.copy(sunDirWorld);
+    domeMat.uniforms.uScale.value = 0.42 / p.exposure;
     for (const s of [sky, envSky]) {
       const u = s.material.uniforms;
       u.turbidity.value = p.turbidity; u.rayleigh.value = p.rayleigh;
@@ -511,7 +585,7 @@ export function buildWorld(renderer, onProgress = () => {}) {
     state.windowGlow = p.windows;
     dlMat.color.setRGB(1.0, 0.78, 0.5).multiplyScalar(p.down);
     lampMat.color.setRGB(1.0, 0.8, 0.55).multiplyScalar(p.lamps);
-    cityMat.emissiveIntensity = p.city;
+    cityMat.emissiveIntensity = stoneMat.emissiveIntensity = p.city;
     stars.material.opacity = p.stars;
     lobbyMat.emissiveIntensity = Math.max(0.4, p.windows * 1.2);
     state.exposure = p.exposure;
@@ -535,6 +609,7 @@ export function buildWorld(renderer, onProgress = () => {}) {
   function update(time, cameraPos) {
     water.material.uniforms.time.value = time * 0.35;
     stars.position.copy(cameraPos);
+    dome.position.copy(cameraPos);
   }
 
   onProgress(0.8);

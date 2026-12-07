@@ -254,8 +254,9 @@ export function waterNormals(size = 512) {
 export function grass(size = 512) {
   return fromPixels(size, (u, v, o) => {
     const a = N.fbm(u * 8, v * 8, 8, 8, 5), b = N.vnoise(u * 300, v * 300, 300, 300);
-    const t = 0.65 + a * 0.3 + b * 0.15;
-    o[0] = 70 * t; o[1] = 104 * t; o[2] = 46 * t;
+    const stripe = Math.sin(u * Math.PI * 2 * 5) > 0 ? 1.025 : 0.975;
+    const t = (0.8 + a * 0.16 + b * 0.07) * stripe;
+    o[0] = 108 * t; o[1] = 126 * t; o[2] = 82 * t;
   });
 }
 
@@ -326,7 +327,7 @@ export function trunk() {
   return fromPixels(256, (u, v, o) => {
     const ring = Math.sin(v * Math.PI * 2 * 40 + N.vnoise(u * 8, v * 40, 8, 40) * 2) * 0.5 + 0.5;
     const t = 0.55 + ring * 0.3 + N.vnoise(u * 60, v * 200, 60, 200) * 0.15;
-    o[0] = 132 * t; o[1] = 112 * t; o[2] = 88 * t;
+    o[0] = 168 * t; o[1] = 156 * t; o[2] = 138 * t;
   });
 }
 
@@ -385,5 +386,22 @@ export function cityWindows() {
         ctx.fillRect(x * (w / cols) + 3, y * (h / rows) + 3, w / cols - 6, h / rows - 5);
       }
     }
+  });
+}
+
+/* Curtain-wall glazing for the skyline towers: mullions over a slightly varied glass tint. */
+export function cityGlass() {
+  return canvasTex(256, 512, (ctx, w, h) => {
+    const r = rng(91);
+    const cols = 8, rows = 32;
+    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+      const k = 0.82 + r() * 0.18;
+      ctx.fillStyle = `rgb(${150 * k},${170 * k},${188 * k})`;
+      ctx.fillRect(x * (w / cols), y * (h / rows), w / cols, h / rows);
+    }
+    ctx.fillStyle = 'rgba(235,238,240,0.9)';
+    for (let x = 0; x <= cols; x++) ctx.fillRect(x * (w / cols) - 1, 0, 2, h);
+    ctx.fillStyle = 'rgba(235,238,240,0.6)';
+    for (let y = 0; y <= rows; y++) ctx.fillRect(0, y * (h / rows) - 1, w, 2);
   });
 }

@@ -27,26 +27,26 @@
 
   <!-- Top bar -->
   <header class="topbar">
-    <div class="brand"><div class="brand__name">AURELIA</div><div class="brand__sub">RESIDENCES</div></div>
+    <div class="brand"><div class="brand__name">AURELIA</div><div class="brand__sub">RESIDENCES · THE MARINA</div></div>
     <nav class="topnav" aria-label="Main">
-      <button id="filterBtn" class="navbtn" type="button">Find a home</button>
-      <button id="shortlistBtn" class="navbtn" type="button">Shortlist <span id="shortlistCount" class="badge">0</span></button>
+      <button id="filterBtn" class="navlink" type="button">Find a home</button>
+      <button id="shortlistBtn" class="navlink" type="button">Shortlist <span id="shortlistCount" class="badge">0</span></button>
     </nav>
     <div class="topright">
       <div class="seg" role="group" aria-label="Time of day">
         <button data-tod="day" type="button" title="Day">Day</button>
-        <button data-tod="sunset" type="button" class="is-on" title="Sunset">Sunset</button>
+        <button data-tod="sunset" type="button" class="is-on" title="Golden hour">Evening</button>
         <button data-tod="night" type="button" title="Night">Night</button>
       </div>
       <select id="currency" class="cur" aria-label="Currency">
         <option value="AED">AED</option><option value="USD">USD</option><option value="INR">INR</option>
       </select>
-      <button id="registerBtn" class="pill pill--blue" type="button">Enquire</button>
+      <button id="registerBtn" class="btn btn--ink" type="button">Book a viewing</button>
     </div>
   </header>
 
   <!-- Filters drawer -->
-  <aside id="filters" class="glass drawer hidden" aria-label="Find a home">
+  <aside id="filters" class="card drawer hidden" aria-label="Find a home">
     <div class="drawer__head"><h2>Find your home</h2><button class="x" data-close="filters" type="button" aria-label="Close">&times;</button></div>
     <div class="field">
       <div class="label">Bedrooms</div>
@@ -71,42 +71,45 @@
     <ul id="matchList" class="matchlist"></ul>
   </aside>
 
-  <!-- Floor / unit panel -->
-  <aside id="floorPanel" class="glass panel hidden" aria-live="polite">
-    <div class="panel__top">
+  <!-- Floor rail (right) -->
+  <nav id="floorRail" class="rail hidden" aria-label="Choose a floor">
+    <div class="rail__label">Floor</div>
+    <button id="upBtn" class="rail__arrow" type="button" aria-label="Higher floor"><svg viewBox="0 0 16 16"><path d="M3 10l5-5 5 5"/></svg></button>
+    <ol id="railList" class="rail__list"></ol>
+    <button id="downBtn" class="rail__arrow" type="button" aria-label="Lower floor"><svg viewBox="0 0 16 16"><path d="M3 6l5 5 5-5"/></svg></button>
+  </nav>
+
+  <!-- Floor / home panel (left) -->
+  <aside id="floorPanel" class="card panel hidden" aria-live="polite">
+    <div class="panel__head">
       <div>
-        <div class="eyebrow">Choose your floor</div>
-        <div class="panel__level"><span class="panel__levelLabel">Level</span><span id="levelNum">12</span></div>
+        <div class="eyebrow">Level <span id="levelNum">12</span></div>
         <div id="floorSummary" class="panel__meta"></div>
       </div>
-      <div class="stepper">
-        <button id="upBtn" class="round" type="button" aria-label="Higher floor">&#8593;</button>
-        <button id="downBtn" class="round" type="button" aria-label="Lower floor">&#8595;</button>
-      </div>
+      <svg id="floorPlan" class="floorplan" viewBox="0 0 220 220" aria-label="Floor plan"></svg>
     </div>
-    <svg id="floorPlan" class="floorplan" viewBox="0 0 220 220" aria-label="Floor plan"></svg>
     <div id="unitCard" class="unit"></div>
   </aside>
 
   <div id="floorTag" class="floortag"><span class="floortag__line"></span><span id="floorTagText">12</span></div>
 
   <!-- Interior HUD -->
-  <button id="backBtn" class="pill pill--ghost backbtn hidden" type="button">&larr; Back to tower</button>
+  <button id="backBtn" class="btn btn--paper backbtn hidden" type="button">&larr; Back to the tower</button>
   <div id="hotspots" class="hotspots"></div>
-  <div id="tip" class="glass tip hidden"></div>
-  <aside id="miniCard" class="glass mini hidden">
+  <div id="tip" class="card tip hidden"></div>
+  <aside id="miniCard" class="card mini hidden">
     <div id="miniHead" class="mini__head"></div>
     <svg id="miniMap" class="minimap" viewBox="0 0 160 110" aria-label="Apartment plan"></svg>
-    <div class="mini__hint">Click a room, or click the floor to walk. Drag to look around.</div>
+    <div class="mini__hint">Tap a room, or click the floor to walk there. Drag to look around.</div>
   </aside>
-  <nav id="tourNav" class="glass tour hidden" aria-label="Rooms"><div id="roomChips" class="tour__rooms"></div></nav>
-  <aside id="tourInfo" class="glass tourinfo hidden"></aside>
+  <nav id="tourNav" class="card tour hidden" aria-label="Rooms"><div id="roomChips" class="tour__rooms"></div></nav>
+  <aside id="tourInfo" class="card tourinfo hidden"></aside>
 
   <div id="toast" class="toast"></div>
 
   <!-- Payment plan modal -->
   <div id="planModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="planTitle">
-    <div class="glass modal__card modal__card--wide">
+    <div class="card modal__card modal__card--wide">
       <button class="modal__close" data-close="planModal" type="button" aria-label="Close">&times;</button>
       <h2 id="planTitle">Payment plan</h2>
       <div id="planBody"></div>
@@ -115,7 +118,7 @@
 
   <!-- Shortlist modal -->
   <div id="listModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="listTitle">
-    <div class="glass modal__card modal__card--wide">
+    <div class="card modal__card modal__card--wide">
       <button class="modal__close" data-close="listModal" type="button" aria-label="Close">&times;</button>
       <h2 id="listTitle">Your shortlist</h2>
       <div id="listBody"></div>
@@ -124,7 +127,7 @@
 
   <!-- Enquiry modal -->
   <div id="leadModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="leadTitle">
-    <form id="leadForm" class="glass modal__card">
+    <form id="leadForm" class="card modal__card">
       <button class="modal__close" data-close="leadModal" type="button" aria-label="Close">&times;</button>
       <h2 id="leadTitle">Book a private viewing</h2>
       <p class="modal__lead">About <strong id="leadUnits">AURELIA Residences</strong>. A sales consultant will reply within one business day.</p>
@@ -134,7 +137,7 @@
       <label>Preferred contact
         <select name="contact"><option>WhatsApp</option><option>Phone call</option><option>Email</option><option>Video tour</option></select>
       </label>
-      <button class="pill pill--blue pill--wide" type="submit">Send request</button>
+      <button class="btn btn--ink btn--wide" type="submit">Send request</button>
       <p id="formMsg" class="modal__msg" aria-live="polite"></p>
     </form>
   </div>
